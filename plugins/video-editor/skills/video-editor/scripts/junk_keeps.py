@@ -1,4 +1,4 @@
-# junk_keeps.py SCANDIR OUT.json : keep ranges per clip from scan_thumbs.py csvs, cutting ONLY unusable junk (an editor's raw-selects note:
+# junk_keeps.py SCANDIR OUT.json : keep ranges per clip from scan_thumbs.py csvs, cutting ONLY unusable junk (2026-10-23:
 # "truly only cut something that's not usable"; keep reframes/zooms, people walking through frame, repositioning; nothing under 3 s).
 # Junk sample = whip with motion blur (motion > 40 px/frame at 320w AND sharpness < 0.5x local +-5 s median), or motion > 80, or black (luma < 12).
 # Mid-take junk is cut only when it lasts >= MIN_MID s (env, default 1.0); at a take's head/tail >= 0.5 s (setup / swing at record stop).
@@ -7,7 +7,7 @@ import sys, glob, os, json, numpy as np
 d, out = sys.argv[1], sys.argv[2]
 MIN_MID = float(os.environ.get("MIN_MID", 1.0)); MIN_KEEP = 3.0; FPSS = 6
 res = {}
-for f in sorted(glob.glob(f"{d}/C*.csv")):
+for f in sorted(glob.glob(f"{d}/*.csv")):
     n = os.path.basename(f)[:-4]; a = np.loadtxt(f, delimiter=',')
     if a.ndim < 2 or len(a) < 2: res[n] = {"dur": 0, "keep": []}; continue
     mv, sh, lu = a[:, 1], a[:, 2], a[:, 3]; N = len(a); dur = N / FPSS

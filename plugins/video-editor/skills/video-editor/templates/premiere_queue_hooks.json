@@ -1,0 +1,7 @@
+{
+  "_comment": "Optional: one Premiere user at a time (video-editor skill, reference/premiere.md 'One Premiere user at a time'). Replace <SCRIPTS> with the absolute path of the kit's scripts folder (editor-setup can do it), back up ~/.claude/settings.json, then merge the hooks below into it. The matcher must match your Premiere MCP server's tool names (mcp__<server name>__...).",
+  "hooks": {
+    "PreToolUse": [{"matcher": "mcp__premiere-pro__.*", "hooks": [{"type": "command", "command": "python3 \"<SCRIPTS>/premiere_queue.py\" hook-pre", "timeout": 10}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python3 \"<SCRIPTS>/premiere_queue.py\" hook-stop", "timeout": 10}]}]
+  }
+}

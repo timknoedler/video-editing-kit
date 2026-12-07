@@ -3,8 +3,7 @@
 Usage: vpy caption_layer.py CUES.json OUT_DIR --size 2160x3840 --fps 29.97 --dur 60.1267 [--font PATH] [--px 175] [--cy 0.60] [--lead 0.1]
 CUES.json: [["TEXT (| = line break)", start_s, end_s], ...] in sequence time. Time cues from speech onsets in the final mix
 (see speech_regions.py), not raw whisper word times (they drift up to ~1 s). --lead shows each cue that much early
-(never overlapping the previous cue). Default style: Arial Black, white, black stroke, soft shadow, centred at 60% height. House style for Reels: --px 135 --stroke 0 --shadow 0
---cy 0.5 --maxw 0.70 (no outline, no punctuation in the cue text). Default font path is macOS; pass --font elsewhere."""
+(never overlapping the previous cue). Default style: Arial Black, white, black stroke, soft shadow, centred at 60% height."""
 import json, os, sys, subprocess, argparse
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 ap = argparse.ArgumentParser(); ap.add_argument("cues"); ap.add_argument("out")
@@ -45,6 +44,7 @@ with open(f"{a.out}/concat.txt", "w") as f:
     for p, n in seg: f.write(f"file 'png/{p}'\nduration {n/fps:.6f}\n")
     f.write(f"file 'png/{seg[-1][0]}'\n")
 mov = f"{a.out}/captions.mov"
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{a.out}/concat.txt", "-vf", f"fps={rate},format=yuva444p10le",
-                "-frames:v", str(END), "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", mov], check=True)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{a.out}/concat.txt", "-vf", f"fps={rate},scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le",   # tagged 709: untagged RGB->YUV uses 601 and Premiere darkens colours
+                "-frames:v", str(END), "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
+                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", mov], check=True)
 print(mov, END, "frames")

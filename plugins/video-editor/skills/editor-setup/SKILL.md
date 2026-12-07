@@ -26,6 +26,7 @@ Ask before starting the download (it's large). Any other location works if they 
 
 ## 4. Python venv
 Run `<video-editor>/scripts/setup_venv.sh`. It creates `~/.editing-kit/venv` (outside the plugin, so updates don't wipe it). Expect "venv ready".
+Optional, ~2-3 GB: `EXTRAS=ai <video-editor>/scripts/setup_venv.sh` adds the local AI tools (sound tags, stem splits, footage search, song analysis and `music_seam.py analyze`). Ask before installing it. On a Mac, `flub_check.py` and `headroom.py` also need the Xcode command line tools (`xcode-select --install`) for Apple Vision.
 
 ## 5. Connect the editing app
 Read `<video-editor>/reference/<app>.md` for details. Run the commands yourself; after registering a bridge, Claude must be restarted before its tools appear, so tell them to restart and come back to finish.
@@ -44,6 +45,9 @@ Claude Code leaves auto-update off for marketplaces that don't come from Anthrop
 2. Read it back, parse it as JSON, and confirm `autoUpdate` is `true`. If the JSON won't parse, restore the backup and try again.
 3. Check for blockers: a `DISABLE_AUTOUPDATER` environment variable (shell profile or the `env` block of `settings.json`), or `"autoUpdates": false` in `~/.claude.json`. If either is set, explain that it also stops kit updates and offer to add `"FORCE_AUTOUPDATE_PLUGINS": "1"` to the `env` block of `settings.json`. That turns plugin updates back on without touching their other choices. Only add it if they say yes.
 4. Tell them in one line: updates now arrive when Claude starts, after Tim releases a new version.
+
+## 7b. Optional: one Premiere user at a time (Premiere only)
+If they'll run more than one Claude chat on Premiere at once, offer the queue: copy `<video-editor>/templates/premiere_queue_hooks.json`, replace `<SCRIPTS>` with the absolute path of `<video-editor>/scripts`, make the matcher match their Premiere server's name (`mcp__premiere-pro__.*` if they registered it as `premiere-pro`), back up `~/.claude/settings.json`, merge the `hooks` block in without touching other keys, and read it back. Explain in one line: "chats now wait their turn for Premiere; say 'I'm working in Premiere' and I'll hold it for you." Skip it if they only use one chat.
 
 ## 8. Smoke test (optional, ~2 min)
 Point `probe_media.py` and `contact_sheets.py` at any folder with a few clips, with `EDIT_DIR` set to a temp folder, and show them one contact sheet. Then tell them how to start a real job: "make a folder with the footage, then tell Claude: edit this using the video-editor skill" (or fill in `templates/PROJECT_BRIEF.md`).

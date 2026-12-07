@@ -1,0 +1,29 @@
+{
+ "gap_flag": 0.093,
+ "gap_target": 0.103,
+ "max_move": 0.047,
+ "up_mode": "suggest",
+ "up_flag": 0.183,
+ "up_target": 0.173,
+ "up_max_face": 0.117,
+ "max_up": 0.04,
+ "min_px": 15,
+ "min_face": 0.035,
+ "fit": {
+  "jobs": [
+   "house wedding film 1",
+   "house wedding film 2"
+  ],
+  "samples": 202,
+  "down": {
+   "moves": 13,
+   "caught": 0.62,
+   "left_alone": 0.9
+  },
+  "up": {
+   "moves": 12,
+   "caught": 0.92,
+   "left_alone": 0.33
+  }
+ }
+}

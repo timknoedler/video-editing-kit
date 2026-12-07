@@ -2,7 +2,8 @@
 """Usage: vpy xml_audio_mixdown.py SEQ.xml OUT.wav  -- offline audio mixdown of a Premiere FCP XML export (48 kHz float).
 Checks what Premiere will actually play: clip positions, in-points and Audio Levels (static + keyframes). Then run ebur128/peak checks on OUT.wav. Assumes stereo pairs on odd/even XML tracks."""
 import sys, xml.etree.ElementTree as ET, numpy as np, soundfile as sf, subprocess, urllib.parse
-r=ET.parse(sys.argv[1]).getroot(); seq=r.find('.//sequence'); tb=24000/1001; sr=48000
+r=ET.parse(sys.argv[1]).getroot(); seq=r.find('.//sequence'); _b=int(seq.findtext('rate/timebase')); tb=_b*1000/1001 if seq.findtext('rate/ntsc')=='TRUE' else _b;  # sequence rate (was fixed 23.976: 29.97 timelines came out misplaced)
+sr=48000
 N=int(int(seq.findtext('duration'))/tb*sr)+sr; mix=np.zeros((N,2))
 files={}
 for f in r.iter('file'):

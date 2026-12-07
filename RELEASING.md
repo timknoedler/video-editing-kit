@@ -14,9 +14,10 @@ The private playbook's closeout step counts finished jobs since the last release
 5. Run `claude plugin validate .`, rebuild the FCPXML test spec and validate it against Apple's DTD if `fcpxml_from_spec.py` changed.
 6. Bump `version` in `plugins/video-editor/.claude-plugin/plugin.json` (friends don't get changes until it changes): patch for fixes and lessons, minor for new scripts or recipes. Add a CHANGELOG line with the toolkit commit, then commit locally.
 7. **Approval gate (the repo is public):** show Tim the full diff since the last release (`git diff origin/main`) with a short plain-language summary, and push only after he says OK. If he wants changes, make them, re-run the name sweep, and show the diff again. Never push without his OK.
-8. **Guide:** add the version's row to "What's new" in the toolkit's `guide/guide.html` (never patch the PDF), run `guide/build_guide.sh`, check all 10 pages, then publish it with the release:
+8. **Guide:** add the version's row to "What's new" in the toolkit's `guide/guide.html` (never patch the PDF), update the cover line (`Version X.Y.Z · Shared by Tim · <Month Year>`), and fix any FAQ answer the release makes untrue. Run `guide/build_guide.sh`, check all 10 pages, then publish it with the release:
    `gh release create vX.Y.Z guide/The-Sunday-Cut-Setup-Guide.pdf --title "The Sunday Cut X.Y.Z" --notes "<the CHANGELOG line>"`
    The README link (`releases/latest/download/The-Sunday-Cut-Setup-Guide.pdf`) then serves it. Commit the guide source to the toolkit.
+   To fix the PDF after release, rebuild and run `gh release upload vX.Y.Z <pdf> --clobber`. The download links can keep serving the old file for a minute or so, so re-download and compare checksums before saying it's live.
 9. Tell Tim in two or three lines what's in the release.
 
 ## CHANGELOG

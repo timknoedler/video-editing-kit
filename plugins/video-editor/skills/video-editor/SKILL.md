@@ -8,7 +8,7 @@ description: The Sunday Cut, a video editing kit. Edit video with Claude in Prem
 A tested workflow for cutting real client footage with Claude Code in Premiere Pro, DaVinci Resolve or Final Cut Pro. It was developed and proven in Premiere; Resolve and Final Cut use the same workflow with their own build step. It was built over a run of paid jobs (social reels, interview reels, gala and camp promos, a full wedding film) and keeps the lessons from each one.
 
 Files in this skill (`<skill dir>` is the folder this file is in):
-- `recipes/` - one file per video type: `social-short.md`, `event-recap.md`, `interview-cutdown.md`, `wedding-film.md`, `ceremony-film.md`, `raw-selects-delivery.md`, plus `headroom-reframe.md` (a vertical-reframe pass for letterboxed films)
+- `recipes/` - one file per video type: `social-short.md`, `event-recap.md`, `interview-cutdown.md`, `wedding-film.md`, `ceremony-film.md`, `raw-selects-delivery.md`, plus `headroom-reframe.md` (a vertical-reframe pass for letterboxed films) and `motion-match.md` (rebuild a graphic move from a reference video)
 - `reference/premiere.md`, `reference/resolve.md`, `reference/final-cut.md` - how to build and revise the cut in each app, what works and the workarounds. **Read the one for the editor's app before Phase 3.** (The Premiere file also holds most of the kit's audio, color and QC techniques; skim it whatever the app.)
 - `reference/wedding-film-structure.md` - measured wedding films and published guidance on structure, endings and song transitions.
 - `scripts/` - helper scripts (section 8). Run Python ones through `scripts/vpy`. `presets/` - Media Encoder presets. `data/` - house benchmarks the QC and headroom scripts start from (your own copies go in the notebook).
@@ -211,6 +211,7 @@ Then:
 | `scope_check.py` | Per-shot luma percentiles, highlight/shadow shares, neutral and skin balance with LOW-HIGHLIGHTS / LIFTED-SHADOWS / FLAT flags |
 | `stab_measure.py` | Residual jitter of stabilized timeline frames vs the same source frames (does Gyroflow/Warp actually help this shot?) |
 | `look_lab.py` | Creative .cube from reference stills (`match`) or a before/after pair (`pair`), preview sheet and ramp check (Rec.709 in and out) |
+| `motion_match.py` | Rebuild a graphic move from a reference video (reel, ad, motion design): `measure` (timing/easing table per element: x, y, scale, opacity), `premiere` (ProRes 4444 layers + FCP XML, a key on every frame, linear-light opacity fix, `--nest` for panels with children), `compare` (10/50/90% timing + worst frame vs the reference). Recipe: `recipes/motion-match.md` |
 | `grain35.py` | 35mm-style grain plate (independent RGB layers, blue strongest) for an Overlay layer |
 | `lumetri_unkeyframe.py` | Turns off Lumetri keyframing (the XML stopwatch trap) in a closed .prproj, keeping every value |
 | `xml_inject_filters.py` | Copies per-source-clip effects (a Lumetri correction) from one Premiere FCP XML export into every matching clipitem of another XML |

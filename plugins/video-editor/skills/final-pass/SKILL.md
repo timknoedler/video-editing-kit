@@ -63,6 +63,9 @@ Severity: **blocker** = can't go out. **fix** = fix before delivery unless the e
 | Even mix across sections | script: 10 s blocks vs the film median | within 6 LU | fix |
 | Nat never ducks the music | ear | cheers, applause, reactions sit on the music, no dip | fix |
 | Word edges, stray syllables, inhales at cuts | `flub_check.py` + `edge_check.py` on the saved project, `join_check.py` pictures for doubtful joins | no HIGH rows left | fix |
+| Hidden repeats, restarts, pops (talking heads) | `burst_check.py` on the export | every flag listened to; none left | fix |
+| Words lost in a cut | `join_loss_check.py` on the saved project, after any pause-tightening | removed pieces hold no speech | fix |
+| Same loudness across a set | `level_match.py measure` on all the exports | spread within ~0.5 LU | fix |
 | Song changes | ear + script holes | a song ends on its own outro, the next starts on a downbeat at a picture cut, no hole | fix |
 
 ### 3. Picture and glitches
@@ -79,6 +82,7 @@ Severity: **blocker** = can't go out. **fix** = fix before delivery unless the e
 | People in frame | eye on `shots.jpg` | no crew, photographers, phones, the hiring client | fix |
 | Repeats | eye / `reel_repeats.py` | no shot used twice unless asked | fix |
 | Headroom, horizons | `headroom.py propose`; eye | top-most head >= ~0.09 of frame height from the top; horizons level | note |
+| On-screen text timing | word times vs the text | shading starts with the first row; rows land on their words; gone ~2 s after the last row; never changes side | fix |
 | Titles, end card, MOGRTs | eye on the export | every graphic renders full length (MOGRTs break after ripples) | fix |
 
 ### 4. Color

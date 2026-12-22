@@ -105,8 +105,8 @@ Tested on Premiere Pro 26.5.2 with the CEP backend of the MCP bridge. Behavior c
 - **Closing gaps after the editor deletes shots:** `move_clip` moves only the one track item (linked audio stays put), so move V1, A1 and A2 (and any cover on V2) to the same start, left to right; links survive. Trim their full-length adjustment layer with `set_clip_duration`. Markers don't move: delete them (`delete_marker` per time; duplicates need one call each) and re-add with `add_markers_batch`.
 - **Balancing nat-sound clips (a nat-sound-only reel):** measure each clip's source window with `ebur128=peak=true`, `set_clip_volume` on both audio tracks (cap +15 dB), then *measure the export* per shot: dual-mono A1+A2 played about 2-3 dB louder than the source measurement predicted. Clips whose peaks would clip get `apply_audio_effect "Hard Limiter"` + `set_effect_property` Maximum Amplitude 0.925 (about -1.5 dB) and Limit True Peak 1. Two passes put 12 of 14 shots within 2 LU.
 - **Warp Stabilizer on every clip (a house default: Smoothness 1-3%, remove it wherever it jellos):** `apply_effect "Warp Stabilizer"` + `set_effect_property Smoothness 2` (the default is 50). On cameras with embedded gyro data, prefer Gyroflow (`recipes/event-recap.md`). Apply stabilization **last, after the editor signs off on placements**: it makes playback sluggish while they're still swapping shots, and any slip or trim throws the analysis away.
-  - **Queue no more than about 8 clips at a time.** With 46 queued at once only 7 analyzed; the rest sat at "Click to Analyze".
-  - **Status codes:** 408 plus an "Auto-scale (x%)" label means done; 104 with a "%"/"Time remaining" label means analyzing; 201 means not queued. To fix a 201 clip, remove the effect (`remove_all_effects` on CEP, or `manage_clip_effects_uxp` by track and clip index on UXP; `remove_effect_by_name` gives "EvalScript error") and add it again. Expect 1-5 min per batch, slower while macOS `mediaanalysisd` is busy.
+  - **Do 3-4 clips at a time, and finish each before the next.** 46 queued at once: 7 analyzed; 32 at once: most stalled. Per clip: `remove_all_effects` if needed -> restore Motion Position/Scale -> apply -> Smoothness -> Method, then leave it alone. **Changing any Warp setting while it analyzes cancels it** (status sticks at 201 with a blue banner, and toggling Method doesn't recover it).
+  - **Status codes** (708 = solved, after reopening a project; 410 = "Stabilization failed", with the banner baked into the frame): 408 plus an "Auto-scale (x%)" label means done; 104 with a "%"/"Time remaining" label means analyzing; 201 means not queued. To fix a 201 clip, remove the effect (`remove_all_effects` on CEP, or `manage_clip_effects_uxp` by track and clip index on UXP; `remove_effect_by_name` gives "EvalScript error") and add it again. Expect 1-5 min per batch, slower while macOS `mediaanalysisd` is busy.
   - **Never run `jello_check.py` before every clip is at 408:** the unanalyzed banner is rendered into the frame and shows up as false jello.
 - **Scale keyframes (`add_keyframe` Motion/Scale) take source-media time** (in-point + offset). Removing all keys leaves `isTimeVarying` true; re-set the value afterwards. Slipping a clip invalidates its Warp analysis, so re-add the effect.
 - **Slow push-in on still shots (a house default):** on locked-off shots, a linear Scale push over the clip. Amounts are in the recipes (event recaps and social reels ~9%, weddings 100 → 108 with a speed cap of ~1.2 %/s b-roll, 0.8 %/s A-roll); 4-5% read too timid at fast cutting. Pick them from the tags plus a look at the strip; whole-frame motion metrics confuse subject motion with camera motion. Key at the in-point (source time, above), not at 0.
@@ -245,5 +245,60 @@ Tested on Premiere Pro 26.5.2 with the CEP backend of the MCP bridge. Behavior c
 - **Free offline voiceover (optional):** Kokoro-82M (Apache 2.0 weights) via `kokoro-onnx` in its own venv at `~/kokoro-tts` (model files in `~/kokoro-tts/model/`; needs Python 3.10-3.12). `scripts/kokoro_say.py SCRIPT.txt SECTION_ID OUT_DIR voice,voice` reads `--- ID TITLE` sections and speaks ONE SENTENCE AT A TIME (whole paragraphs dropped words); verify every take with whisper. Run it under `sandbox-exec -p '(version 1)(allow default)(deny network*)'` to prove nothing leaves the machine.
 
 *Stabilization*
-- `stabilize_clip` fails (empty QE catalog); `apply_effect "Warp Stabilizer"` + `set_effect_property` Smoothness / Method (1 = Position, Scale, Rotation) works and analyses on its own while Premiere is attended. Warp applied by script can stay on "Click Analyze" and RENDER its banner: look at a frame of every Warp clip. Effects can't be removed by script (`remove_effect_by_name` errors), so add Warp only where you'll keep it. Warp ignores Time Remap clips.
+- `stabilize_clip` fails (empty QE catalog); `apply_effect "Warp Stabilizer"` + `set_effect_property` Smoothness / Method (1 = Position, Scale, Rotation) works and analyses on its own while Premiere is attended. Warp applied by script can stay on "Click Analyze" and RENDER its banner: look at a frame of every Warp clip. A single effect can't be removed by script (`remove_effect_by_name` errors; `remove_all_effects` clears the whole clip), so add Warp only where you'll keep it. Warp ignores Time Remap clips.
 - A stabilised clip covers only the sequence raster: moving its Position opens a black bar; reframe with stabilizers off (`recipes/headroom-reframe.md`).
+- **Decide with numbers whether a stabilizer earns its place:** `warp_bend.py` (what differs from the same source frame), then `warp_worth.py` (shake and wobble, before and after). Take it off when shake drops by less than about a third, or when wobble goes up. **A high bend number on one render is not proof of jello:** four flagged shots read the same with the effect removed (shallow focus and dark rooms are noisy). Only the difference between warped and unwarped renders of the SAME shot counts. A solve at 150% scale is a bad solve.
+- `export_sequence_review_frames` didn't reflect a changed Smoothness (3% and 5% frames were identical): check Warp on a real render.
+- `remove_all_effects` has kept Lumetri on one install and removed it on another. Check the clip's effect list before re-applying (Lumetri applied twice reads 15-30% brighter). Stabilize first and grade after.
+
+**From a 12-video teaching series, a wedding film, a corporate holiday film, a performance match cut and short reels (Premiere 26.5.3, CEP, Dec 2026):**
+
+*Projects and bins*
+- **`close_sequence` can switch the active PROJECT** when two are open, and the next save goes to the wrong file. Run `get_project_info` before every save or import; `open_project` on the right path brings it back.
+- **`open_project` on a project that's already open shows the OLD copy in memory.** After patching a `.prproj` on disk, `close_project` with `save_first: false` (ping first, so the right one closes), then open. Otherwise a save overwrites the patch.
+- **Filing a new sequence into a bin froze Premiere twice** (`move_item_to_bin` never returned; the Project panel looped). Save right after an import, then file items offline on the closed project: `vpy prproj_file_bins.py SRC.prproj DST.prproj "Film_v6=>01 LATEST" "ROOT:audio=>05 Audio"`.
+- **`save_project_as` can leave object masks behind.** They live in a `<project name> Masks` folder beside the project. The open session looks fine, but renders come out without the masks. After every Save As, check that the new Masks folder exists, or copy the old one under the new name. On reopening, a "Missing mask files" dialog blocks every bridge call: the editor clicks Locate, picks the folder, then saves.
+- **A project whose preview files were deleted opens to "Link Previews",** which also blocks the bridge. Skip All is safe once every missing path is a preview file. The window can be on another display.
+- `import_fcp_xml` with a new `project_path` only makes an empty folder: use `create_project`, ping, then `import_media` on the XML.
+- After a hang, cancelled calls can still be written to the bridge's temp folder and run on reopen: move your own leftovers out first. Force-quit only with the editor's OK, by exact PID.
+
+*XML import*
+- **"Import OK" with nothing created:** three causes found, and `xml_from_spec.py` now avoids all of them. (1) 8 or more files whose path has an encoded `&` (`%26`), (2) 7 or more picture-only files that declare audio, (3) a Level above 3.981 (+12 dB). Check that the sequence exists after every import.
+- **`center` doesn't land exactly on scaled or shifted clips** (0.5375 for a wanted 0.6): set Motion Position over the bridge afterwards and read it back.
+- `stems_stereo` in the spec brings each stem in as one true stereo track. Clips written as disabled read back ENABLED, so mute the stem tracks or they double the mix.
+- Media can come in offline after any XML import. `check_offline_media` also lists clips for ~30 s while a project loads: check again before relinking.
+
+*Trims, moves and holes*
+- **Starts a hair before the frame render one frame early** (`move_clip` can leave 12.6793333329987). Re-move to exact n*1001/24000 starts, set exact ends, and check the cut list on a render (`select='gt(scene,0.2)'`).
+- **To extend a clip's head:** `move_clip` earlier by d, `slip_edit` by -d, `set_clip_duration` back to the old end.
+- **`set_clip_duration` leaves the source out-point stale.** Renders are fine, but playback stops at the old out: lengthened dialogue plays silent while the meters move. Run `patch_outpoints.py PROJECT.prproj "SEQUENCE"` on the closed project before every hand-off of a bridge-edited timeline (dry run first).
+- **`extract_selection` leaves 1-frame holes** when in/out aren't on exact frames, sometimes on video only. Read both sides of every join. Don't stretch only V1 over a hole under a V2 shot (the lower angle flashes for a frame): make the right-hand clips start on the cut, on every track. It can also leave a sliver a few frames long: remove it.
+- **Shortening a nested cut does not shorten the sequence it sits in.** The wrapper keeps its old length, renders black to the old end, and keeps its end dissolve at the old time, so the fade to black disappears. Trim the wrapper and move the transition.
+- **Video dissolves are stranded by `move_clip` and `set_clip_duration`,** as audio ones are. Remove the clip (its transitions go with it), overwrite it at the new time, set its length, add the dissolves again, and check `transitions` against the clip edges.
+- **Replacing a shot under a dissolve** can leave one blended frame, with no tool to remove the stub. Check the cut frames in the export.
+- **A 1-frame movie imports ~5 s long** and wipes whatever follows on its track. Use an empty track, then trim it to one frame.
+- **`duplicate_clip` inserted the clip's whole source** and rippled three tracks by 34 minutes: don't use it.
+- **Closing a gap under beat-cut music:** slide the later clips by a whole beat or bar, not by the raw gap, or every later cut leaves the grid.
+
+*Audio*
+- **Keyframed fades sag:** a 0 -> level pair plays as a steep ramp, so 1.5 s music crossfades dropped 6-10 dB for about a second. `xml_from_spec.py` now writes equal-power points inside each fade. For an existing project, run `prproj_shape_fades.py SRC DST "SEQUENCE"` on the closed file, then compare the render's level per second with the plan.
+- **On XML-imported clips `set_clip_volume` can read back the new value and change nothing in the render** (two clips, +5 dB each, 0.0 dB measured). Change levels in the spec, or use Amplify (`apply_audio_effect "Amplify"`), and confirm on a render. Normalized values: Amplify gain and Hard Limiter input boost dB = 144 x v - 96 (0.6667 = 0 dB); Hard Limiter maximum amplitude dB = 100 x v - 100 (0.985 = -1.5 dB).
+- **The master limiter goes on a wrapper sequence** (the film nested once, untrimmed), and that is what you export. A limiter on one clip only sees that clip.
+- **On a mono clip on a stereo track, expect 3 dB less** than a dual-mono stem (pan law).
+- **Swapping whole audio track lists by patch:** each sequence's master track also lists its sources. Swap those too, or the timeline plays silent while renders sound fine.
+
+*Color, masks and graphics*
+- **Never paste a Lumetri object mask between clips:** it keeps the old outline and leaves a bright halo at the head, visible only at full resolution. Paste the values, delete the mask and make a fresh one. After any trim or extension, track it again.
+- `color_correct` fails on a clip without Lumetri: `apply_effect "Lumetri Color"` first.
+- **Graphics above a grade layer, without new tracks:** put them on V2 of the export wrapper. They keep their exact brand colors. Tell the editor, because they won't follow later edits inside the film.
+- **A skin problem on only the shadow side of a face** needs a small LUT that moves only those hues, on its own layer above the grade. Warming the whole clip shifts everything else.
+
+*Exports*
+- **Media Encoder can accept a job and never write a file** (seen three times, at least twice after hours of uptime). Look for the output after ~30 s; if there's none, use `export_sequence`.
+- **A direct export run minutes after opening a project dropped two music clips** that were intact in the project (cause unknown). Run the `final-pass` check on every export. When only the picture changed, compare the audio per second with the last approved master; if the rest matches, copy the approved audio in (`-map 0:v:0 -map 1:a:0 -c copy`).
+
+*Re-editing a finished file with ffmpeg only*
+- Join segments with the concat FILTER: the concat demuxer with `-c copy` scrambled shot order. Cut every segment to whole frames (`-frames:v N`, audio `apad,atrim`).
+- Looped PNG inputs default to 25 fps: set `-framerate`. Reset PTS on both inputs of an overlay, or its first frame is missed.
+- Time overlays by frame number (`enable='between(n,a,b)'`), and render the audio mix in its own pass. Check by decoding every frame.
+- For an image sequence with exact changes, write one file per output frame (`caption_layer.py` does): concat with per-image durations put about 1 in 6 changes a frame off.

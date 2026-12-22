@@ -13,12 +13,25 @@ Read this before Phase 2 on any wedding film or wedding re-edit. SKILL.md still 
 - Personal details beat generic ones (names on the welcome sign, monogram, rings, labelled bottles). Opening details should be about the couple, and every sign or label must read cleanly.
 - Open with music building to a hit, or nat sound / a spoken line before the music; ask the editor. The opening shot itself is music only.
 - Don't reuse a line in the intro that lands later unless deliberate.
+- **Teaser opener (on trial, not a house default yet):** 25-40 s of glimpses from the whole day under one strong line, before the title and the chronological film. Hold back the kiss, the first-look reaction and the exit, and keep the teaser's clips out of later picks so nothing repeats. Offer it, don't assume it.
+- **The names title sits on music alone:** no speech over it.
+
+## Scene order and what to linger on
+- **Set up the ceremony before the walk:** venue, parents, the partner and wedding party coming in, ring bearer or flower girl, the partner waiting. About 15-20 s with no speech. Then the entrance on the song's lift, held long (~10 s), then the waiting partner's face.
+- **No officiant over the walk.** Their voice starts once the couple is together at the front.
+- **Break scenes with a cutaway or an establishing shot** (drone, a venue detail, a door), so the film reads in chapters.
+- **Linger only on emotion or action.** Someone sitting and watching gets 2 s, or gets cut.
+- **First look: stay on the reaction for the whole moment,** in order. Some shake is fine there; don't cut to a wide from another time.
+- **Leave breaths:** 6-18 s of music with no talking works well between scenes. Very long wordless stretches don't.
+- Check the day's list of events (entrance, first dance, parent dances, cake) against the cut: one version missed every dance because those clips had no "best" range in the inventory.
 
 ## Cutting to music
 - **Intro / builds:** cut on the beat, and land the drone or hero shot on the song's big hit (find it from loudness + onsets, not the section label).
 - **Elsewhere:** don't cut on every beat; it gets predictable (a cut with 48% of shots on the beat vs ~20% by chance felt mechanical). Beat cuts in bursts; let shots ride across beats in emotional sections; land the big moments on the beat.
 - **Fit the beat grid per section:** before the drums enter, the audible pulse can sit off the kick grid (an arpeggio a 16th ahead made cuts feel 5 frames late).
 - Under the opening VO, merge 1-beat flashes into 2-beat holds; slow the final couple moment to 2+ s holds before the end.
+- **Pace and beat pass, for "it cuts too fast" or "it's not on the beat":** once the shot list is built, merge shots under ~1.75 s into a neighbour (widen a cutaway that hides a jump instead), then move each free cut to the nearest beat within 0.5 s (0.22 s near dialogue). Leave story-timed scenes alone, and reject a move that lands on a camera move. On one film, shots under 1.5 s went from 19 to 3 and cuts on a beat from 46% to 72%. By chance alone it's about 45%, so measure before saying a film is on the beat.
+- **A "hole" just before a drop can be the song's own break.** Measure the original song at the same spot, then roll the picture cut onto the drop instead of touching the music.
 - Give vows, tears and laughs room; tighten only in high-energy sections. Quiet sky/venue shots that let the film breathe are wanted, not filler.
 
 ## Story facts
@@ -26,6 +39,9 @@ Read this before Phase 2 on any wedding film or wedding re-edit. SKILL.md still 
 - Letters/vows VO: check every recorder and lav; the cut often uses only part of the vows. A lav on the other partner picks up the vows quietly; plan Enhance Speech for it.
 
 ## Shot choices
+- **Portraits:** use shots where the couple isn't talking (check mouths on a frame strip, not one frame). Check headroom at the start, middle and end in the film's own crop: a tilt cut a head off halfway through.
+- **A rack focus** is judged on full-size frames at the start, middle and end. Thumbnails hid one that ended before the couple was sharp.
+- **Photographer flashes** leave 1-2 frames with a hard white band. Run `film_flashes.py` on the render, look at each hit, and slip the clip past the flash.
 - **Go easy on kissing:** keep the moments that matter (ceremony kiss, recessional, first dance, cake, the closer) plus one or two gentle ones; elsewhere use tender non-kiss beats from the same setups (head on shoulder, laughing, walking together). Count kisses across the film and never put two in a row. When a kiss shot is otherwise right, look at the seconds after it.
 - Shots that just sit (holding hands, sitting on a porch) feel long past ~2 s: trim or split with a second angle. ~3.3 s per portrait shot.
 - Two shots of the same setup type read as duplicates even from different clips.
@@ -71,7 +87,8 @@ Read this before Phase 2 on any wedding film or wedding re-edit. SKILL.md still 
 - Music: main song + a slower second song in the same key (first look) + a mellow party song into the reception; ask which sections the editor likes. MusicBed can be searched by key + BPM (`/songs?keys=e-major&bpm=70:95&moods=love`).
 
 ## Movement and cut edges
-- **Post moves on almost every static shot (house default):** b-roll 100 → 108 (every third a slow pan at 108), A-roll 100 → 107/110/112 by length, alternating in/out on back-to-back segments of one camera; rings and flat lays 100 → 112-114. **Cap the speed, not the amount:** ~1.2 %/s for b-roll, 0.8 %/s for A-roll (a fixed +8% on a 1.5 s shot reads as a snap zoom).
+- **How many shots get a move depends on the film.** Recap-style films: almost every static shot (below). Story films: only some, on truly static shots of 1.8 s or more, never within 3 shots of the last one, none on the dance floor.
+- **Post moves on almost every static shot (house default for recap-style films):** b-roll 100 → 108 (every third a slow pan at 108), A-roll 100 → 107/110/112 by length, alternating in/out on back-to-back segments of one camera; rings and flat lays 100 → 112-114. **Cap the speed, not the amount:** ~1.2 %/s for b-roll, 0.8 %/s for A-roll (a fixed +8% on a 1.5 s shot reads as a snap zoom).
 - **Review every cut's edges by eye before hand-back:** `edge_review.py` (frames around each visible shot's in and out, plus camera-move and jump-cut flags). "Cutting too soon / starting too soon" was mostly: a hug or kiss cut before it lands or releases (one ceremony kiss was 1.3 s early), a payoff just after the out, a nat line about something not yet in picture, an out on the first frames of a whip, a foreground walk-in at the out, a shot starting mid-motion that skips the setup, a reaction blocked by someone's back. Automatic passes (gap fill, flash cleanup, fragment cover) can re-create these, so give each shot a latest-usable out and lock in-points the passes must not pull, then review again.
 - **Flash cuts:** after building, compute the top visible layer per frame and kill anything on screen under 1 s (A-roll peeking between two cutaways reads as a glitch). Gap-fill first, then the flash pass, then fill again.
 - **Don't shed good material between versions:** diff each version's shot list against v1 and the tag log (hero/good shots never used); when a section shrinks, check what fell out.
@@ -82,7 +99,18 @@ Read this before Phase 2 on any wedding film or wedding re-edit. SKILL.md still 
 - **Make room in the music, not the picture:** start the song at its intro for the cold open, run to a later section end, use a breakdown that was being skipped, or repeat chroma-matched bars (bars n and n+k > 0.95).
 - For a speech section, play the song straight from its intro and put the chorus on the biggest line instead of looping the intro. Under a looping bed, a chord-following pad on its own track (`chord_pad.py`; brighter: `pulse_pad.py`) ducked half as much as the song.
 
+## How a finished house timeline is built
+Measured on three finished films by one studio with `timeline_learn.py`. **Run it on two or three films your editor is proud of** (`vpy timeline_learn.py PROJECT.prproj`, read only) and build to their numbers instead.
+- **Music is levelled in blocks, not with keyframes:** 2-4 songs razor-cut into 20-30 pieces, each with one clip gain (-10 to -15 dB under voice, -3 to 0 dB when it's up), joined by 1-2 s Constant Power crossfades. The film breathes: 10-35 s of voice, then 5-20 s of music up.
+- **Lav lines run back to back** and cover 45-63% of the film, 70-93% of the first 60%. Clip gain sets the level.
+- **Camera sound is for moments** (a laugh, a cheer, a reaction): ~20% of the runtime, ~3 s each, faded 1-1.5 s in and out. Not a bed under everything.
+- **Median shot 1.8-1.9 s,** speeding up from ~2.2 s in the first fifth to ~1.4 s in the last. 36-51% of picture cuts land inside a spoken line, so don't wait for a line to end.
+- **60-100 s of music after the last spoken line.**
+
 ## Building from a script
+- **Check bites for overlap in SOURCE time before building.** The same file with overlapping in/out in two bites plays a line twice (one bite's tail was also its own bite).
+- **Quiet words inside a line:** a level set on the loud words leaves the quiet ones 7-9 LU low. Split the clip at word gaps and lift only the quiet pieces.
+- **Check a preview's sound without the editing app:** `mix_from_spec.py SPEC.json SEQUENCE OUT.wav` mixes the spec offline (holes, dropouts, levels; not a delivery mix).
 - Build the film as a script, not by hand: one `build_vN.py` holds every bite (lav file + in/out + camera sync offset → A-roll on V1 with its camera audio as room), every b-roll shot (V2), music segments with timeline anchors (put the song's hit on the moment) and markers; it writes the spec for `xml_from_spec.py` and a mix plan for an offline stem mix (dialogue / nat+room / music, one true-peak limiter on the sum). Then a fresh stereo import of the stems. Leave V3 + V4 empty for the editor's adjustment layers; `"move"` keyframes import as editable push/pan keys and `"fade_in"` gives a fade from black.
 - **Cut every dialogue line from its words, not times:** write the line's text in the build and let `line_cut.py` find the edges (it re-transcribes a window with whisper DTW token times, snaps to pauses and verifies the cut by transcribing it alone). Whisper word times are word *starts* and drift 0.3-0.6 s between windows (up to ~10 s on a lav with long silences), so never use them as out points; `window_words.py` re-transcribes any window on the file's clock. When whisper can't time a spot (overlapping talkers), pass candidate edges to `verify()` in `line_cut.py` (it transcribes just the cut and reports missing words).
 - **Fill picture gaps between bites:** extend the clip that ends before the gap (in-point unchanged, so sync holds) and check source length; `blackdetect` on the review render.

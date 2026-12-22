@@ -1,6 +1,6 @@
 #!/bin/bash
 # Create the kit's Python venv (numpy, OpenCV, librosa, Pillow, SciPy) on Mac or Windows (Git Bash). Idempotent.
-# Usage: scripts/setup_venv.sh   [EXTRAS=ai for the optional local AI tools: audio_tags, stems, footage_search, reframe_916, shot_check, song_listen, music_seam analyze]
+# Usage: scripts/setup_venv.sh   [EXTRAS=ai for the optional local AI tools: audio_tags, stems, footage_search, reframe_916, shot_check, song_listen, music_seam analyze, matchcut_lock]
 #        (venv lives at ~/.editing-kit/venv so plugin updates don't wipe it; override with EDITKIT_VENV)
 set -e
 V="${EDITKIT_VENV:-$HOME/.editing-kit/venv}"; mkdir -p "$(dirname "$V")"

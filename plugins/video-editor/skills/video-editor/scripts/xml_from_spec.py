@@ -22,17 +22,19 @@ Spec:
         # stereo music pair on A1/A2 (A3/A4 when there is dialogue/VO)
      "audio_tracks": [ {"file": "/abs/stem.wav", "in": 0, "start": 0, "end": 600} ],
         # one audio track per entry ("track": n puts entries on the same stem track) (stacked stems: dialogue, room, music...)
+        # sequence "stems_stereo": true (with "music_stereo" or "stereo_pairs") + "track" on every entry -> one true stereo track per
+        # stem; there "enabled": false keeps a source on the timeline switched off. Music "lane": 1 -> a second music pair for crossfades
      "markers": [ {"t": 0, "name": "MUSIC START", "comment": "..."} ],
      "width": 3840, "height": 2160 } } }   # optional per-sequence frame size override
   b-roll items also take "xoff" (9:16 crop-centre shift in source px, 3840-wide reference, same as vcrop_strip.py),
-  "center": [h, v] (raw FCP Basic Motion center), and "rot": degrees (level a crooked shot, + = clockwise), "enabled": false (clip placed but disabled: stacked multicam, angles above the chosen one switched off), "move": {"scale": [s0, s1], "center": [[h0, v0], [h1, v1]]} (linear post push/pan keyframes, KF_BASE note), "fade_in"/"fade_out" s (opacity keyframes), "track": 1-5 (stacked/split-screen layers; graphics then go on V3 unless they set their own "track"; empty tracks below the top used one are kept, e.g. an empty V2 for an adjustment layer).
+  "center": [h, v] (raw FCP Basic Motion center), and "rot": degrees (level a crooked shot, + = clockwise), "enabled": false (clip placed but disabled: stacked multicam, angles above the chosen one switched off), "move": {"scale": [s0, s1], "center": [[h0, v0], [h1, v1]]} (linear post push/pan keyframes, KF_BASE note; or {"keys": [[frame in clip, scale, h, v], ...]} for N keyframes, written by matchcut_lock.py), "fade_in"/"fade_out" s (opacity keyframes), "track": 1-5 (stacked/split-screen layers; graphics then go on V3 unless they set their own "track"; empty tracks below the top used one are kept, e.g. an empty V2 for an adjustment layer).
   Clip paths may be absolute (e.g. slow-motion renders in _edit/).
-  Dialogue items also take "xoff"/"center" (same as b-roll). Spec "fps" may be any NTSC rate (23.976/29.97/59.94).
+  Dialogue items also take "xoff"/"center"/"move" (same as b-roll). Spec "fps" may be any NTSC rate (23.976/29.97/59.94).
   b-roll/dialogue items also take "scale" (default "broll_scale" at spec level; "auto" = fill the frame: horizontal
   source in a vertical sequence -> 177.78, rotated/vertical-native or matching orientation -> 100).
   Mixed-rate media (29.97 drone, 59.94 FX3) is placed with in/out counted at the sequence rate (what Premiere expects).
 Prints a timeline report. Source media is only read (ffprobe/ffmpeg loudness)."""
-import json, os, re, subprocess, sys, urllib.parse
+import math, json, os, re, subprocess, sys, urllib.parse
 from xml.sax.saxutils import escape
 
 spec = json.load(open(sys.argv[1])); OUT = sys.argv[2]
@@ -79,12 +81,15 @@ def lufs(clip, a, b):
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", o)[-1])
 
 done_files = set()
+AUDIO_USED = set()   # files whose audio the timeline uses (dialogue, vo, music, audio_tracks); filled before building
 
 def file_url(path):
     """file://localhost URL for Mac (/Volumes/...) or Windows (D:\\... -> /D%3a/...) paths, as Premiere writes them."""
     p = path.replace("\\", "/")
     if not p.startswith("/"): p = "/" + p
-    return "file://localhost" + urllib.parse.quote(p).replace("%3A", "%3a")
+    # "&" stays literal (XML-escaped): Premiere 26.5.3 silently drops a whole XML import when 8+ files have "%26" in their
+    # pathurl (Dec 2026: fewer files imported, so it looked like a shot-count limit)
+    return "file://localhost" + urllib.parse.quote(p, safe="/&").replace("%3A", "%3a").replace("&", "&amp;")
 _ach = {}
 def audio_channels(clip):
     if clip not in _ach:
@@ -105,7 +110,9 @@ def file_xml(clip):
     url = file_url(P(clip))
     return (f'<file id="{fid}"><name>{escape(clip.split("/")[-1])}</name><pathurl>{url}</pathurl>{RATE}'
             f'<duration>{fr(duration(clip))}</duration><media>' + ('<video/>' if has_video(clip) else '')
-            + (f'<audio><channelcount>{min(2, audio_channels(clip))}</channelcount></audio>' if audio_channels(clip) else '')  # silent DJI files go offline if audio is declared
+            + (f'<audio><channelcount>{min(2, audio_channels(clip))}</channelcount></audio>' if audio_channels(clip) and P(clip) in AUDIO_USED else '')  # silent DJI files go offline if audio is declared;
+            # picture-only files declare no audio: 7+ shots whose files declare audio but have no audio clipitem made Premiere 26.5.3
+            # drop the WHOLE XML import silently (Dec 2026, bisected: 6 shots import, 7 fail, the same 7 import with the audio declaration stripped)
             + '</media></file>')
 
 def png_size(path):   # real pixel size of a PNG still (was hard-coded 828x828 for the logo)
@@ -138,6 +145,15 @@ def motion(scale, center=None, move=None, si=0, dur=0, rot=0):
     """center: (h, v) offsets as FCP7 Basic Motion center (0,0 = centred; Premiere position x = 0.5 + h*media_w/seq_w).
     move: {"scale": [s0, s1], "center": [[h0, v0], [h1, v1]]} = linear keyframes from the clip's first to last frame
     (slow post push-in / pan on a still shot; the editor can edit them in Premiere). si/dur = source in frame / length in frames."""
+    if move and move.get("keys"):   # "keys": [[frame in clip, scale, h, v], ...] (matchcut_lock.py): N linear keyframes
+        b = si if KF_BASE == "in" else 0; K = move["keys"]
+        kk = lambda f: "".join(f"<keyframe><when>{b + k[0]}</when><value>{f(k)}</value></keyframe>" for k in K)
+        sc_ = (f'<parameter authoringApp="PremierePro"><parameterid>scale</parameterid><name>Scale</name><valuemin>0</valuemin><valuemax>1000</valuemax>'
+               f'<value>{K[0][1]}</value>{kk(lambda k: k[1])}</parameter>')
+        ce_ = ('<parameter authoringApp="PremierePro"><parameterid>center</parameterid><name>Center</name>'
+               f'<value><horiz>{K[0][2]}</horiz><vert>{K[0][3]}</vert></value>{kk(lambda k: f"<horiz>{k[2]}</horiz><vert>{k[3]}</vert>")}</parameter>')
+        return ('<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory>'
+                f'<effecttype>motion</effecttype><mediatype>video</mediatype>{sc_}{ce_}</effect></filter>')
     if move:
         w0 = si if KF_BASE == "in" else 0; w1 = w0 + max(dur - 1, 1)
         s0, s1 = move.get("scale", [scale, scale]); c = move.get("center") or [center or (0, 0), center or (0, 0)]
@@ -179,16 +195,19 @@ def fades(b, si, dur):
             f'<mediatype>video</mediatype><parameter authoringApp="PremierePro"><parameterid>opacity</parameterid><name>Opacity</name>'
             f'<valuemin>0</valuemin><valuemax>100</valuemax><value>{k[0][1]}</value>{kx}</parameter></effect></filter>')
 
-def levels(lin, kf=None):   # kf: [(source_frame, linear)] -> Volume keyframes written in the XML (Premiere reads them at the correct scale; the bridge's add_audio_keyframes is 15 dB hot)
+def levels(lin, kf=None):
+    lin = min(lin, 3.981); kf = [(w, min(v, 3.981)) for w, v in (kf or [])] or None   # Premiere's max is 3.98109 (+12 dB); 3.9811 rejects the whole XML import   # kf: [(source_frame, linear)] -> Volume keyframes written in the XML (Premiere reads them at the correct scale; the bridge's add_audio_keyframes is 15 dB hot)
     k = "".join(f"<keyframe><when>{w}</when><value>{v}</value></keyframe>" for w, v in (kf or []))
     return ('<filter><effect><name>Audio Levels</name><effectid>audiolevels</effectid><effectcategory>audiolevels</effectcategory>'
             '<effecttype>audiolevels</effecttype><mediatype>audio</mediatype><parameter authoringApp="PremierePro">'
             f'<parameterid>level</parameterid><name>Level</name><valuemin>0</valuemin><valuemax>3.98109</valuemax><value>{lin}</value>{k}</parameter></effect></filter>')
+def shp(t0, nf, lin, sg):   # equal-power points inside a fade: Premiere's own ramp from 0 is dB-steep, so plain crossfades sagged 6-10 dB (2026-12-21)
+    return [(t0 + sg * round(f * nf), round(lin * math.sin(math.pi / 2 * f), 5)) for f in (.08, .18, .32, .5, .72)] if nf >= 14 else []
 def fade_kf(m, si, so, lin):   # "fade_in"/"fade_out" seconds on an audio_tracks/music entry -> keyframes (at least 1 frame); "kf": [(src_s, dB)] -> extra keyframes
     kf = []
-    if m.get("fade_in"): nf = max(1, round(m["fade_in"] * FPS)); kf += [(si, 0.0), (si + nf, lin)]
+    if m.get("fade_in"): nf = max(1, round(m["fade_in"] * FPS)); kf += [(si, 0.0)] + shp(si, nf, lin, 1) + [(si + nf, lin)]
     for t, db in m.get("kf", []): kf.append((fr(t), round(10 ** (db / 20), 5)))
-    if m.get("fade_out"): nf = max(1, round(m["fade_out"] * FPS)); kf += [(so - nf, lin), (so, 0.0)]
+    if m.get("fade_out"): nf = max(1, round(m["fade_out"] * FPS)); kf += [(so - nf, lin)] + shp(so, nf, lin, -1) + [(so, 0.0)]
     return sorted(kf) or None
 
 n = [0]
@@ -224,9 +243,12 @@ def vtracks(ts):   # keep empty tracks below the highest used one (e.g. an empty
     top = max([i for i, t in enumerate(ts) if t] or [0])
     return "".join("<track>" + "".join(t) + "<enabled>TRUE</enabled><locked>FALSE</locked></track>" for t in ts[:top + 1])
 out = ['<?xml version="1.0" encoding="UTF-8"?>', "<!DOCTYPE xmeml>", '<xmeml version="4">']
+for _s in spec["sequences"].values():
+    AUDIO_USED.update(P(d["clip"]) for k in ("dialogue", "vo") for d in _s.get(k, []))
+    AUDIO_USED.update(P(m["file"]) for k in ("music", "audio_tracks") for m in _s.get(k, []))
 for name, s in spec["sequences"].items():
     PAIRS = spec.get("stereo_pairs") or s.get("music_stereo")
-    v1, v2, v3, v4, v5, a1, a2, a3, a4, rep = [], [], [], [], [], [], [], [], [], []
+    v1, v2, v3, v4, v5, a1, a2, a3, a4, a5, a6, rep = [], [], [], [], [], [], [], [], [], [], [], []
     t = 0
     W, H = s.get("width", spec["width"]), s.get("height", spec["height"])
     def sc(x):
@@ -247,7 +269,7 @@ for name, s in spec["sequences"].items():
         lk = None
         if spec.get("stereo_pairs"):
             b0 = n[0]; ci = len(v1) + 1; lk = [(b0 + 1, "video", 1, ci), (b0 + 2, "audio", 1, ci), (b0 + 3, "audio", 2, ci)]
-        v1.append(item(d["clip"], st, en, d["in"], extra=motion(sc(d), xcen(d, sc(d))), links=lk))
+        v1.append(item(d["clip"], st, en, d["in"], extra=motion(sc(d), xcen(d, sc(d)), d.get("move"), fr(d["in"]), en - st), links=lk))   # "move" works on dialogue too
         a1.append(item(d["clip"], st, en, d["in"], 1, levels(lin), links=lk))
         a2.append(item(d["clip"], st, en, d["in"], spec.get("dialogue_channel") or 2, levels(lin), links=lk))   # "dialogue_channel": 1 = both tracks play the mic on ch1 (camera ch2 = scratch)
         rep.append(f"{st/FPS:6.2f}-{en/FPS:6.2f}  DLG {d['clip'].split('/')[-1]} {d['in']}-{d['out']}  {L:.1f} LUFS -> {db:+.1f} dB  scale {sc(d)}%")
@@ -260,7 +282,7 @@ for name, s in spec["sequences"].items():
             L = lufs(d["clip"], d["in"], d["out"])
             db = min(spec.get("max_gain_db", 12), spec.get("target_lufs", -19) - L)
         lin = round(10 ** (db / 20), 4)
-        a1.append(item(d["clip"], st, en, d["in"], 1, levels(lin))); a2.append(item(d["clip"], st, en, d["in"], 2, levels(lin)))
+        a1.append(item(d["clip"], st, en, d["in"], 1, levels(lin))); a2.append(item(d["clip"], st, en, d["in"], spec.get("dialogue_channel") or 2, levels(lin)))   # "dialogue_channel": 1 for mono lav files
         rep.append(f"{st/FPS:6.2f}-{en/FPS:6.2f}  VO  {d['clip'].split('/')[-1]} {d['in']}-{d['out']}  {L:.1f} LUFS -> {db:+.1f} dB")
     vt = {1: v1, 2: v2, 3: v3, 4: v4, 5: v5}
     # Clips on one track must be written in time order: Premiere 26.5 imports an out-of-order track but does not
@@ -285,12 +307,21 @@ for name, s in spec["sequences"].items():
             ta.append(item(m["file"], st, en, m.get("in", 0), 1, lv, links=lk)); tb.append(item(m["file"], st, en, m.get("in", 0), 2, lv, links=lk))
         else:
             ta, tb = (a3, a4) if (s.get("dialogue") or s.get("vo")) else (a1, a2)
+            if m.get("lane") == 1: ta, tb = a5, a6   # "lane": 1 -> second music pair after A3/A4 (A5/A6) so per-shot takes can overlap for crossfades
             ta.append(item(m["file"], st, en, m.get("in", 0), 1, lv)); tb.append(item(m["file"], st, en, m.get("in", 0), 2, lv))
         rep.append(f"{m['start']:6.2f}-{m['end']:6.2f}  MUSIC {m['file'].split('/')[-1]} @ {m.get('in', 0)}  {m.get('gain_db', 0):+.1f} dB")
-    xa = []   # "audio_tracks": [{"file", "in", "start", "end", "gain_db"}] -> one track each (A5+, or after the used A1-A4), e.g. stacked stems.
+    xs = []; xa = []   # "audio_tracks": [{"file", "in", "start", "end", "gain_db"}] -> one track each (A5+, or after the used A1-A4), e.g. stacked stems.
     for m in sorted(s.get("audio_tracks", []), key=lambda m: m["start"]):   # time order per track (see b-roll note); Premiere reads these as mono: re-place each with a fresh import (overwrite_clip) for stereo.
         st, en = fr(m["start"]), fr(m["end"]); lin = round(10 ** (m.get("gain_db", 0) / 20), 4)
-        si = fr(m.get("in", 0)); it = item(m["file"], st, en, m.get("in", 0), 1, levels(lin, fade_kf(m, si, si + en - st, lin)))
+        si = fr(m.get("in", 0)); lv = levels(lin, fade_kf(m, si, si + en - st, lin))
+        if s.get("stems_stereo"):   # "stems_stereo": true + "track" n on every entry -> one true stereo track per stem (needs music_stereo or stereo_pairs for the outputs); "enabled": false keeps a stem as switched-off source
+            k = m["track"] - 1; base = sum(bool(x) for x in (a1, a3, a5))
+            while len(xs) <= k: xs.append(([], []))
+            ta, tb = xs[k]; ci = len(ta) + 1; i0 = n[0] + 1; ti = 2 * (base + k) + 1; on = m.get("enabled", True)
+            lk = [(i0, "audio", ti, ci), (i0 + 1, "audio", ti + 1, ci)]
+            ta.append(item(m["file"], st, en, m.get("in", 0), 1, lv, enabled=on, links=lk)); tb.append(item(m["file"], st, en, m.get("in", 0), 2, lv, enabled=on, links=lk))
+            rep.append(f"{m['start']:6.2f}-{m['end']:6.2f}  A-STEM {m['file'].split('/')[-1]}" + ("" if on else "  (disabled)")); continue
+        it = item(m["file"], st, en, m.get("in", 0), 1, lv)
         if m.get("track"):   # "track": n -> share stem track n (e.g. several takes of one recorder on one track)
             while len(xa) < m["track"]: xa.append([])
             xa[m["track"] - 1].append(it)
@@ -307,7 +338,7 @@ for name, s in spec["sequences"].items():
                f'<timecode>{RATE}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>'
                f'<media><video><format><samplecharacteristics>{RATE}<width>{W}</width><height>{H}</height>'
                f'<anamorphic>FALSE</anamorphic><pixelaspectratio>square</pixelaspectratio><fielddominance>none</fielddominance></samplecharacteristics></format>'
-               f'{vtracks([v1, v2, v3, v4, v5])}{EMPTY_TRACK * int(s.get("empty_top_tracks", 0))}</video><audio><numOutputChannels>2</numOutputChannels>{"<outputs><group><index>1</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>1</index></channel></group><group><index>2</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>2</index></channel></group></outputs>" if PAIRS else ""}{(strack(a1, 1) + strack(a2, 2)) if PAIRS else (track(a1) + track(a2))}{(strack(a3, 1) + strack(a4, 2)) if PAIRS else (track(a3) + track(a4))}{"".join(track(x) for x in xa)}</audio></media>{mk}</sequence>')
+               f'{vtracks([v1, v2, v3, v4, v5])}{EMPTY_TRACK * int(s.get("empty_top_tracks", 0))}</video><audio><numOutputChannels>2</numOutputChannels>{"<outputs><group><index>1</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>1</index></channel></group><group><index>2</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>2</index></channel></group></outputs>" if PAIRS else ""}{(strack(a1, 1) + strack(a2, 2)) if PAIRS else (track(a1) + track(a2))}{(strack(a3, 1) + strack(a4, 2)) if PAIRS else (track(a3) + track(a4))}{((strack(a5, 1) + strack(a6, 2)) if PAIRS else (track(a5) + track(a6))) if a5 else ""}{"".join(strack(x, 1) + strack(y, 2) for x, y in xs)}{"".join(track(x) for x in xa)}</audio></media>{mk}</sequence>')
     from collections import Counter
     for i, tk in enumerate([v1, v2, v3, v4, v5], 1):   # overlapping clips on one track import badly too
         sp = sorted((int(re.search(r"<start>(-?\d+)</start>", c).group(1)), int(re.search(r"<end>(-?\d+)</end>", c).group(1))) for c in tk)
